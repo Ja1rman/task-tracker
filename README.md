@@ -1,30 +1,28 @@
-# Поток
+# Поток · трекер задач
 
 [![CI/CD](https://github.com/Ja1rman/task-tracker/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/Ja1rman/task-tracker/actions/workflows/ci-cd.yml)
+[Отчёт со скриншотами](REPORT.md) · [Доска задач](https://46.17.250.57/) · [Grafana](https://46.17.250.57/monitoring) · [Версия API](https://46.17.250.57/api/version)
 
-Канбан-доска для небольшой команды. Перетаскивайте карточки между этапами, назначайте исполнителей и следите за сроками. В статистике видно, сколько задач открыто у каждого участника.
+**Для входа на доску и в Grafana** введите логин `demo` и пароль `potok-demo`.
 
-## Демо на сервере MakeCloud
+На доске можно создать задачу, назначить исполнителя и перенести карточку на следующий этап. В деморежиме изменения сохраняются только в вашем браузере. В Grafana доступны реальные метрики кластера в режиме просмотра.
 
-| Открыть | Логин | Пароль |
+## Что выполнено по заданию
+
+| Требование | Реализация | Где проверить |
 | --- | --- | --- |
-| [Доска задач](https://46.17.250.57/) | `demo` | `potok-demo` |
-| [Мониторинг Grafana](https://46.17.250.57/monitoring) | `demo` | `potok-demo` |
+| Архитектура | NGINX отдаёт интерфейс на JavaScript и направляет запросы в Go API. Общие задачи хранятся в PostgreSQL 17. | [Frontend](frontend) · [Backend и API](backend) · [БД](deploy/app/postgres.yaml) |
+| Git и контейнеризация | В репозитории хранятся код, два Dockerfile и манифесты Kubernetes. | [NGINX](frontend/Dockerfile) · [Go](backend/Dockerfile) · [Kubernetes](deploy/app) |
+| Terraform и Kubernetes | OpenTofu по конфигурации Terraform создаёт две ВМ в MakeCloud и устанавливает K3s. | [Инфраструктура](infra/makecloud) · [Оба узла Ready](REPORT.md#3-kubernetes-в-makecloud) |
+| CI/CD и версии | Каждый push в `main` запускает тесты, сборку, обновление двух сервисов и проверку демо в браузере. | [Workflow](.github/workflows/ci-cd.yml) · [Пример выпуска](REPORT.md#4-автоматический-выпуск-через-github-actions) |
+| Мониторинг и алерты | Prometheus собирает метрики кластера и обеих ВМ. В Grafana видны CPU, RAM, диск и доступность реплик. Настроено 9 оповещений. | [Дашборд](https://46.17.250.57/monitoring) · [Правила](deploy/monitoring/rules.yml) |
 
-Введите гостевые данные в окне браузера. Изменения на демодоске сохраняются только в вашем браузере. В Grafana доступен просмотр показателей кластера и приложения.
+| [Доска задач](https://46.17.250.57/) | [Мониторинг кластера](https://46.17.250.57/monitoring) |
+| --- | --- |
+| ![Канбан-доска «Запуск сайта»](docs/screenshots/board.png) | ![Grafana с метриками двух узлов](docs/screenshots/cloud-grafana.png) |
 
-![Доска проекта «Запуск сайта»](docs/screenshots/board.png)
+**В отчёте** — [конфигурация ВМ в MakeCloud](REPORT.md#3-kubernetes-в-makecloud), [запуск CI/CD и проверка версии](REPORT.md#4-автоматический-выпуск-через-github-actions), [срабатывание алерта](REPORT.md#5-мониторинг-и-оповещения).
 
-## Архитектура и выпуск версий
+## Как запустить
 
-NGINX раздаёт интерфейс и передаёт запросы в API на Go. Общая доска хранится в PostgreSQL. [Terraform](infra/makecloud/README.md) разворачивает две ВМ и K3s в MakeCloud.
-
-[GitHub Actions](.github/workflows/ci-cd.yml) проверяет код, PostgreSQL и интерфейс в Chromium. После push в `main` раннер собирает два Docker-образа, обновляет приложение в Kubernetes и проверяет [версию API](https://46.17.250.57/api/version).
-
-Prometheus собирает метрики узлов, подов и API. На снимке видны загрузка CPU, памяти и диска двух ВМ MakeCloud, число запросов и доступность реплик.
-
-![Дашборд CPU, памяти, диска и доступности реплик](docs/screenshots/cloud-grafana.png)
-
-Для локального запуска нужны Go 1.24+ и Make. Команда `make run` открывает доску на [localhost:3000](http://localhost:3000/).
-
-[Локальный запуск](docs/local.md) · [CI/CD](docs/ci-cd.md) · [Публикация демо](deploy/public/README.md) · [Отчёт](REPORT.md)
+[Локально](docs/local.md) · [Создать кластер](infra/makecloud/README.md) · [Установить приложение](docs/deploy-makecloud.md) · [Настроить CI/CD](docs/ci-cd.md)

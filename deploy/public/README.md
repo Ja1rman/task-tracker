@@ -1,15 +1,27 @@
-# Публичное демо
+# Гостевой доступ в MakeCloud
 
-Для своего стенда укажите публичный IPv4 управляющей ВМ. Установите приложение и [базовый мониторинг](../monitoring/README.md). При подготовке ВМ включите [public_web](../../infra/makecloud/create/variables.tf) для TCP 80 и 443. Оставьте порты API Kubernetes, PostgreSQL, Prometheus и Grafana в частной сети.
+[Доска](https://46.17.250.57/) · [Grafana](https://46.17.250.57/monitoring) · [Версия API](https://46.17.250.57/api/version) · [Логин и пароль](../../README.md)
 
-Задайте [переменные профиля MakeCloud](../../docs/deploy-makecloud.md) и выполните из корня проекта следующую команду, подставив свой IPv4.
+На управляющей ВМ `potok-control` работает [Caddy](edge.yaml). Он перенаправляет HTTP на HTTPS, автоматически продлевает сертификат для IP и проверяет гостевой логин через HTTP Basic. Гостевая пара опубликована для демонстрации.
+
+| Маршрут | Что получает посетитель |
+| --- | --- |
+| `/` и `/api/board` | Доску с 12 примерами из [seed.json](../../backend/seed.json). [Интерфейс](../../frontend/public/app.js) сохраняет правки в браузере. Рабочая БД остаётся без изменений. |
+| `/api/version` | Тег версии, которую обслуживает API в K3s. |
+| `/monitoring` | Один [дашборд Grafana](../monitoring/README.md) с реальными метриками двух ВМ. Доступны только сохранённые запросы 10 панелей. |
+
+[Правила Caddy](Caddyfile) закрывают операции записи в API, административный интерфейс Grafana и произвольные запросы к Prometheus. После перезапуска Grafana [share.sh](share.sh) восстанавливает внешний дашборд.
+
+## Повторная установка и проверка
+
+При создании ВМ включите [`public_web`](../../infra/makecloud/create/variables.tf) для TCP 80 и 443. Установите [приложение и мониторинг](../../docs/deploy-makecloud.md). В корне проекта задайте `PUBLIC_IP` с публичным IPv4 управляющей ВМ и `CHROME_PATH` с путём к Chrome.
 
 ```bash
-./deploy/public/install.sh 46.17.250.57
+POTOK_PROFILE=makecloud ./deploy/public/install.sh "$PUBLIC_IP"
+npm ci --prefix scripts --ignore-scripts
+CHROME_PATH="$CHROME_PATH" node scripts/check-public.cjs "https://$PUBLIC_IP"
 ```
 
-Сценарий применяет Kustomize поверх базового мониторинга. Для последующих обновлений мониторинга на этом стенде используйте тот же сценарий, чтобы сохранить настройку внешнего дашборда. Образ Caddy занимает порты 80 и 443 управляющей ВМ. При первом запуске нужен доступ к центру сертификации. Caddy запрашивает у Let’s Encrypt [короткоживущий сертификат для IP](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability) и автоматически его продлевает, данные TLS остаются в каталоге `/var/lib/potok-edge` на control. Порт 80 обслуживает проверку домена и перенаправление на HTTPS.
+[Установщик](install.sh) применяет [Kustomize](kustomization.yaml) поверх базового мониторинга. После изменений мониторинга повторите установку этим же способом.
 
-Гостевая пара из [README](../../README.md) является публичной. Она служит для демонстрации HTTP Basic и не даёт прав администратора. Шлюз разрешает только статику приложения, версию, начальные карточки и просмотр одного дашборда. При запросе `/api/board` он обращается к `/api/demo` с примерами из seed.json. Записи в рабочую БД через публичный адрес нет. После рестарта Grafana хук `share.sh` восстанавливает [внешний дашборд](https://grafana.com/docs/grafana/latest/visualizations/dashboards/share-dashboards-panels/shared-dashboards/) с сохранённым идентификатором.
-
-Для автоматической проверки используйте `npm ci --prefix scripts`, затем `CHROME_PATH=/путь/к/chrome node scripts/check-public.cjs https://46.17.250.57`. Тест проверяет вход, гостевую доску, изоляцию изменений и загрузку 10 панелей. При смене IP обновите README и адрес в тесте.
+[Браузерный тест](../../scripts/check-public.cjs) проверяет вход, изоляцию гостевых изменений, закрытые маршруты и загрузку всех панелей. Этот тест завершает [успешный запуск CI/CD](https://github.com/Ja1rman/task-tracker/actions/runs/52755532090).
