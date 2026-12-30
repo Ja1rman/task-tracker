@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: potok
+  labels:
+    app.kubernetes.io/part-of: potok
+    pod-security.kubernetes.io/enforce: restricted

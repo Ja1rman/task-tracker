@@ -1,0 +1,72 @@
+groups:
+  - name: potok
+    rules:
+      - record: node:cpu_used:percent
+        expr: 100 * (1 - avg by (node) (rate(node_cpu_seconds_total{job="node-exporter",mode="idle"}[5m])))
+      - record: node:ram_used:percent
+        expr: 100 * (1 - max by (node) (node_memory_MemAvailable_bytes{job="node-exporter"} / node_memory_MemTotal_bytes{job="node-exporter"}))
+      - record: node:disk_used:percent
+        expr: 100 * (1 - max by (node) (node_filesystem_avail_bytes{job="node-exporter",mountpoint="/"} / node_filesystem_size_bytes{job="node-exporter",mountpoint="/"}))
+      - alert: PotokMetricsUnavailable
+        expr: up{job="kube-state-metrics"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Недоступны метрики состояния Kubernetes
+      - alert: PotokNodeNotReady
+        expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Узел {{ $labels.node }} не готов'
+      - alert: PotokNodeExporterMissing
+        expr: kube_node_info unless on(node) (up{job="node-exporter"} == 1)
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Нет метрик узла {{ $labels.node }}'
+      - alert: PotokCPUHigh
+        expr: node:cpu_used:percent > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Загрузка CPU на {{ $labels.node }} выше 85 %'
+      - alert: PotokRAMHigh
+        expr: node:ram_used:percent > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'На {{ $labels.node }} занято более 90 % RAM'
+      - alert: PotokDiskHigh
+        expr: node:disk_used:percent > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'На {{ $labels.node }} занято более 85 % корневого диска'
+      - alert: PotokReplicasMissing
+        expr: kube_deployment_status_replicas_available{namespace="potok"} < on (namespace,deployment) kube_deployment_spec_replicas{namespace="potok"}
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Для {{ $labels.deployment }} доступны не все реплики'
+      - alert: PotokDatabaseNotReady
+        expr: kube_statefulset_status_replicas_ready{namespace="potok",statefulset="postgres"} < 1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: PostgreSQL не готов принимать запросы
+      - alert: PotokBackendUnavailable
+        expr: sum(up{job="backend"}) < 1 or absent(up{job="backend"})
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Нет доступных экземпляров API

@@ -1,0 +1,47 @@
+$ kubectl get nodes -o wide
+NAME                  STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION            CONTAINER-RUNTIME
+potok-control-plane   Ready    control-plane   14m   v1.37.0   172.20.0.2    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+potok-worker          Ready    <none>          14m   v1.37.0   172.20.0.3    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+$ kubectl -n potok get pods,svc,pvc
+NAME                            READY   STATUS    RESTARTS   AGE
+pod/backend-545655f695-2jntk    1/1     Running   0          29s
+pod/backend-545655f695-m8tfb    1/1     Running   0          29s
+pod/frontend-79b56658d8-6ngjb   1/1     Running   0          6m3s
+pod/frontend-79b56658d8-kwlpl   1/1     Running   0          5m59s
+pod/postgres-0                  1/1     Running   0          12m
+
+NAME               TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/backend    ClusterIP   10.96.191.177   <none>        3000/TCP   12m
+service/frontend   ClusterIP   10.96.129.183   <none>        8080/TCP   12m
+service/postgres   ClusterIP   None            <none>        5432/TCP   12m
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-postgres-0   Bound    [PVC-ID]   2Gi        RWO            standard       <unset>                 12m
+$ kubectl -n monitoring get pods
+NAME                                  READY   STATUS    RESTARTS   AGE
+grafana-5f947bd74b-clfx6              1/1     Running   0          12m
+kube-state-metrics-548c7b4699-fkcsn   1/1     Running   0          12m
+node-exporter-jffrd                   1/1     Running   0          12m
+node-exporter-qt5lm                   1/1     Running   0          12m
+prometheus-8599b487bb-7j5w4           1/1     Running   0          12m
+$ kubectl -n monitoring exec deploy/prometheus -- promtool check config /etc/prometheus/prometheus.yml
+Checking /etc/prometheus/prometheus.yml
+  SUCCESS: 1 rule files found
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+
+Checking /etc/prometheus/rules.yml
+  SUCCESS: 12 rules found
+
+Rolling update
+deployment "backend" successfully rolled out
+deployment "frontend" successfully rolled out
+Установлена версия 1.0.0-kind, профиль kind.
+NGINX и API доступны. Версия 1.0.0-kind
+Задача 14 создана, переведена в работу и удалена. Проверка пройдена.
+Before rollout: task 15
+deployment "backend" successfully rolled out
+deployment "frontend" successfully rolled out
+Установлена версия 2.0.0-kind, профиль kind.
+NGINX и API доступны. Версия 2.0.0-kind
+Задача 16 создана, переведена в работу и удалена. Проверка пройдена.
+After rollout: task 15 and PVC unchanged

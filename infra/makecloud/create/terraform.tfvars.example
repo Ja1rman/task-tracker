@@ -1,0 +1,19 @@
+# Примеры. Подставь значения из своего аккаунта.
+api_endpoint = "https://api.example.invalid"
+vdc_id       = "00000000-0000-0000-0000-000000000000"
+ssh_from_any_ip = true
+ssh_profile     = "Разрешить SSH"
+# Если ssh_from_any_ip = false, задай один адрес, например:
+# admin_ipv4 = "203.0.113.12"
+
+# Если в ВЦОД названия отличаются, замени их на точные из кабинета.
+ubuntu_template     = "Ubuntu 24.04"
+ssd_profile         = "SSD"
+egress_profile      = "По-умолчанию"
+platform_id         = null # Идентификатор CPU из акции, если его задаёт провайдер.
+use_placement_group = true
+
+# Укажи здесь свободные адреса из своей сети. По умолчанию выбираются хосты 10, 11.
+# node_ips = { control = "10.0.1.5", worker = "10.0.1.4" }
+
+# Ключ .pub и токен подставляются из TF_VAR_ssh_public_key и TF_VAR_basis_token.

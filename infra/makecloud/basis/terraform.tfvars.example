@@ -1,0 +1,4 @@
+# Пример. Замени адрес API, UUID и версию перед работой со стендом.
+api_endpoint = "https://api.example.invalid"
+vdc_id       = "00000000-0000-0000-0000-000000000000"
+k3s_version  = "v1.34.3+k3s1"

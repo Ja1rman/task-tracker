@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Поток · Задачи</title>
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="#board" aria-label="Поток, к задачам"><img src="/assets/logo.svg" alt="" width="34" height="32">Поток</a>
+      <nav aria-label="Разделы проекта">
+        <a href="#board" data-section="tasks"><i data-icon="tasks"></i>Задачи</a>
+        <a href="#team" data-section="team"><i data-icon="users"></i>Команда</a>
+        <a href="#stats" data-section="stats"><i data-icon="stats"></i>Статистика</a>
+      </nav>
+      <label class="search"><i data-icon="search"></i><input id="query" type="search" placeholder="Поиск задач" aria-label="Поиск задач" autocomplete="off"><kbd>/</kbd></label>
+      <button class="icon-btn help" title="Справка" aria-label="Справка" data-action="help"><i data-icon="help"></i></button>
+    </div>
+  </header>
+  <main class="wrap">
+    <div id="startup" role="status">Загружаем проект…</div>
+    <div id="project" hidden>
+      <section class="banner" aria-label="Проект">
+        <div class="heading"><h1 id="project-name"></h1><button class="icon-btn" title="Переименовать проект" aria-label="Переименовать проект" data-action="rename"><i data-icon="pencil"></i></button></div>
+        <div class="summary">
+          <a class="members" href="#team" aria-label="Участники проекта"></a>
+          <a class="progress" href="#stats" aria-label="Статистика проекта"><span class="meter"><span id="complete"></span></span><span id="done"></span></a>
+        </div>
+      </section>
+      <section id="workspace" aria-label="Задачи">
+        <div class="tools">
+          <div class="switch" aria-label="Представление">
+            <a href="#board" aria-label="Доска"><i data-icon="board"></i>Доска</a>
+            <a href="#list" aria-label="Список"><i data-icon="list"></i>Список</a>
+          </div>
+          <button class="btn filter" aria-label="Фильтры" data-action="filters" aria-haspopup="dialog"><i data-icon="filters"></i><span>Фильтры</span><b hidden></b></button>
+          <button class="btn primary new" data-action="new"><i data-icon="plus"></i>Новая задача</button>
+        </div>
+        <div id="active-filters"></div>
+      </section>
+      <section id="view" aria-label="Содержимое проекта"></section>
+    </div>
+  </main>
+  <dialog aria-labelledby="modal-heading" id="modal"></dialog>
+  <div id="menu" popover></div>
+  <div id="toast" role="status" hidden></div>
+  <noscript>Для работы доски включите JavaScript в браузере.</noscript>
+</body>
+</html>

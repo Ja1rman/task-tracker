@@ -1,0 +1,43 @@
+name: potok
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: potok
+      POSTGRES_DB: potok
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run make env first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "potok", "-d", "potok"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://potok:${POSTGRES_PASSWORD:?Run make env first}@postgres:5432/potok?sslmode=disable
+      APP_VERSION: ${APP_VERSION:-dev}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: on-failure:3
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  pgdata:

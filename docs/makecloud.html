@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Поток · Два сервера в MakeCloud</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#202136;background:#f6f7fb;font:16px/1.58 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--muted:#595e76;--violet:#5240c6;--line:#dedfec}
+body{margin:0}
+main{width:min(980px,94%);margin:32px auto 68px}
+header,section{background:white;border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,36px);margin-bottom:20px}
+header{background:#242045;color:white;border:0}
+nav,.heading,.calc-row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+nav{font-weight:700}
+nav span{display:inline-flex;align-items:center;gap:10px}
+nav span:before{content:'';display:block;background:repeating-linear-gradient(90deg,#bcb3ff 0 6px,transparent 6px 9px);transform:skew(-25deg);width:24px;height:20px}
+h1,h2,h3,p{margin:0 0 12px}
+h1{font-size:clamp(29px,4.2vw,45px);letter-spacing:-.04em;line-height:1.13;margin:28px 0 16px}
+h2{font-size:clamp(21px,3vw,26px);line-height:1.25;letter-spacing:-.024em}
+h3{font-size:18px;margin-top:22px}
+header p{color:#e1ddfa;max-width:740px}
+strong{font-weight:680}
+p:last-child{margin-bottom:0}
+a{color:var(--violet);text-underline-offset:3px}
+code,pre{font: .92em/1.6 ui-monospace,Menlo,monospace}
+code{overflow-wrap:anywhere;color:#392d86;background:#f1f0fc;border-radius:4px;padding:1px 4px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#eceafd;background:#27253d;padding:15px 20px;border-radius:10px}
+.hint,small{font-size:14px;color:var(--muted)}
+.num{font-size:13px;font-weight:740;letter-spacing:.07em;color:var(--violet);display:block;margin-bottom:6px}
+.topology{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:12px;align-items:center;margin-top:24px;text-align:center}
+.topology div{padding:14px 6px;background:#ffffff0d;border:1px solid #ffffff36;border-radius:12px;line-height:1.45}
+.topology b{display:block;color:#fff}
+.topology span{color:#cec9ff;font-size:14px}
+.topology i{font-style:normal;color:#e3defd;font-size:19px}
+button,input,select{font:inherit;border:1px solid #cccfe3;background:white;color:inherit;padding:9px 12px;border-radius:9px;min-width:0}
+button{color:white;background:#ffffff14;border-color:#ffffff55;cursor:pointer;font-size:14px}
+button:hover{background:#ffffff33}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+.server{padding:18px;background:#f4f3fd;border-radius:12px}
+.server strong{color:#382b8e;display:block;font-size:19px}
+.server p{font-size:15px;margin-top:8px}
+.server span{font-size:13px;font-weight:650;color:#5a4ec3}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:14px 0 18px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+th{background:#f3f4fa;font-weight:650}
+td:first-child{font-weight:600}
+.note{background:#fff5da;padding:15px 18px;border-radius:11px;color:#66430d;margin:15px 0}
+.tip{background:#e8f7f3;color:#144c41;padding:15px 18px;border-radius:11px;margin:14px 0}
+.money{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+label{font-size:14px;font-weight:620;display:block}
+input,select{width:100%;font-size:16px;font-weight:500;display:block;margin-top:5px}
+.money input{font-variant-numeric:tabular-nums}
+.calc-row{margin-top:16px;justify-content:flex-start}
+output{font-weight:730;font-size:21px;color:var(--violet)}
+ol,ul{margin:12px 0 16px;padding-left:22px}
+li{padding-left:4px;margin:7px 0}
+details{margin-top:12px}
+summary{font-weight:650;cursor:pointer;color:var(--violet)}
+summary+*{margin-top:12px}
+.check{display:flex;align-items:flex-start;gap:12px;line-height:1.45;padding:10px 0;border-bottom:1px solid var(--line);font-size:16px;font-weight:500;cursor:pointer}
+.check input{flex:0 0 18px;height:18px;margin:2px 0 0;accent-color:var(--violet)}
+.check:has(input:checked){color:#347059}
+#count{font-size:14px;color:var(--violet);font-weight:630}
+footer{padding:0 8px;color:var(--muted);font-size:14px}
+@media(max-width:650px){
+ main{margin:10px auto 32px;width:96%}section,header{padding:18px 14px;border-radius:14px}
+ .grid,.money,.topology{grid-template-columns:minmax(0,1fr)}
+ .topology{gap:4px}.topology i{transform:rotate(90deg);height:26px}.topology div{padding:9px}
+ table{font-size:13px;table-layout:fixed}td,th{padding:9px 4px}td code{padding:0}
+ .ports th:first-child{width:23%}.ports th:nth-child(2){width:31%}
+ .server strong{font-size:17px}
+}
+@media print{
+ :root{font-size:12px;background:white}main{width:100%;margin:0}header,section{padding:12px;border:none;margin-bottom:4px}
+ nav button{display:none}header,header p,.topology b,.topology span,.topology i,pre,code{background:white;color:black}
+ h2,h3{break-after:avoid}tr,.server,.note,.tip,.money,.check{break-inside:avoid}
+ details>summary{display:none}details::details-content{content-visibility:visible}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<nav><span>Поток / K3s</span><button type="button" id="print">Печать или PDF</button></nav>
+<h1>Два сервера через Terraform</h1>
+<p>Выбери существующий ВЦОД KVM в MakeCloud. Terraform создаст в нём два сервера и подключит их к сервисной сети. Управлять обеими машинами можно с Mac через один вход по SSH.</p>
+<div class="topology" aria-label="Схема доступа по SSH"><div><b>Твой Mac</b><span>SSH по ключу</span></div><i>→</i><div><b>potok-control</b><span>Публичный и частный IP</span></div><i>⇄</i><div><b>potok-worker</b><span>Связь по частному IP</span></div></div>
+</header>
+<section>
+<span class="num">01 / ПОДГОТОВКА</span>
+<h2>Что понадобится из MakeCloud</h2>
+<p class="tip"><strong>Серверы и группу размещения вручную не заказывай.</strong> За их создание отвечает <code>infra/makecloud/create</code>. Если пара уже существует, используй раздел про готовые ВМ в <code>infra/makecloud/README.md</code>.</p>
+<ol>
+<li>В <a href="https://lk.makecloud.ru/">личном кабинете</a> выбери ВЦОД KVM и запиши его ID. Убедись, что в сервисной сети есть DHCP и роутер с выходом в интернет.</li>
+<li>Найди HTTPS-адрес API и подготовь токен с правами на создание ВМ, портов, группы размещения и профилей безопасности. Токен вводится только в терминале.</li>
+<li>Сверь названия образа Ubuntu 24.04, профиля SSD и шаблона «По-умолчанию». В этом шаблоне не должно быть дополнительных входящих правил.</li>
+<li>Подготовь публичный ключ <code>.pub</code>. Проверь, что штатный профиль «Разрешить SSH» открывает только TCP 22 для всех IPv4.</li>
+</ol>
+<h3>Группа размещения</h3>
+<p>В профиле предусмотрена одна группа <code>potok-k3s</code> с политикой <strong>Soft anti-affinity</strong>. MakeCloud постарается разнести две машины по разным физическим узлам. Если ВЦОД не поддерживает группы, в параметрах до первого запуска укажи <code>use_placement_group = false</code>.</p>
+</section>
+<section>
+<span class="num">02 / ТАРИФЫ</span>
+<h2>Какие параметры отправит Terraform</h2>
+<p>В <code>infra/makecloud/create/main.tf</code> уже зафиксированы характеристики двух карточек из твоего кабинета.</p>
+<div class="grid">
+<div class="server"><span>2-я карточка · potok-control</span><strong>760 ₽ в месяц</strong>2 vCPU · 2 ГБ RAM · 30 ГБ SSD<p>Управление K3s. Это минимальный размер для управляющего узла. На нём оставляем системные компоненты и сбор метрик узла.</p></div>
+<div class="server"><span>3-я карточка · potok-worker</span><strong>1 310 ₽ в месяц</strong>2 vCPU · 4 ГБ RAM · 60 ГБ SSD<p>Приложение, PostgreSQL, Prometheus и Grafana. Запас памяти пригодится при одновременной работе старых и новых реплик во время обновления.</p></div>
+</div>
+<p>Расчёт для учебной нагрузки при сборке образов на Mac. У K3s минимум для управляющего узла составляет 2 ядра и 2 ГБ без нагрузки приложения. Поэтому тарифы с 1 ГБ пропусти. Дополнительный управляемый Kubernetes, отдельная БД и балансировщик здесь не нужны. <a href="https://docs.k3s.io/installation/requirements#hardware">Требования K3s</a>.</p>
+<p class="note"><strong>Стоимость по акции — ориентир.</strong> Сценарий передаёт CPU, RAM, тип и размер диска через <a href="https://registry.terraform.io/providers/basis-cloud/bcc/latest/docs/resources/basis_vm">basis_vm</a>. Terraform не показывает сумму списаний и не подтверждает применение акции.</p>
+<h3>Сколько это будет стоить</h3>
+<p>По карточкам на твоём скриншоте две ВМ стоят <strong>2 070 ₽ в месяц</strong> до возможных доплат. Проверь итог в панели с учётом IP-адресов и роутера.</p>
+<p class="hint">Можно изменить обе цены и доплаты. Вводи суммы за один и тот же период. Если адреса уже включены, повторно их не учитывай. Расчёт выполняется на этой странице.</p>
+<div class="money">
+<label>Control, ₽<input id="p1" type="number" step="0.01" min="0" value="760" placeholder="Цена в панели"></label>
+<label>Worker, ₽<input id="p2" type="number" step="0.01" min="0" value="1310" placeholder="Цена в панели"></label>
+<label>IP и доплаты, ₽<input id="extras" type="number" step="0.01" min="0" value="0"></label>
+</div>
+<div class="calc-row"><label>Цены указаны<select id="period"><option value="month">За месяц</option><option value="day">За сутки</option></select></label><output id="sum" aria-live="polite">Введи обе цены</output></div>
+</section>
+<section>
+<span class="num">03 / ПАРАМЕТРЫ</span>
+<h2>Подготовь файл terraform.tfvars</h2>
+<p>Из корня проекта создай локальную копию примера. При повторном запуске команда сохранит существующий файл.</p>
+<pre>cp -n infra/makecloud/create/terraform.tfvars.example infra/makecloud/create/terraform.tfvars</pre>
+<table><thead><tr><th>Поле</th><th>Что указать в копии</th></tr></thead><tbody>
+<tr><td><code>api_endpoint</code></td><td>HTTPS-адрес API из кабинета</td></tr>
+<tr><td><code>vdc_id</code></td><td>Идентификатор существующего ВЦОД</td></tr>
+<tr><td><code>ssh_from_any_ip</code></td><td>По умолчанию <code>true</code>. К control можно подключиться с любого IPv4 по ключу.</td></tr>
+<tr><td><code>ssh_profile</code></td><td>Штатный профиль «Разрешить SSH» для control. Открывает только TCP 22.</td></tr>
+<tr><td><code>admin_ipv4</code></td><td>Укажи один внешний IPv4 без маски только при <code>ssh_from_any_ip = false</code>. Terraform добавит <code>/32</code>.</td></tr>
+<tr><td><code>ubuntu_template</code></td><td>Название шаблона Ubuntu с cloud-init</td></tr>
+<tr><td><code>ssd_profile</code></td><td>Название профиля диска, по умолчанию <code>SSD</code></td></tr>
+<tr><td><code>egress_profile</code></td><td>Шаблон «По-умолчанию»</td></tr>
+<tr><td><code>platform_id</code></td><td>Идентификатор платформы процессора выбранного тарифа</td></tr>
+<tr><td><code>node_ips</code></td><td>Два свободных IP сервисной сети, ключи control и worker</td></tr>
+<tr><td><code>use_placement_group</code></td><td>Оставь <code>true</code>, если поддерживается</td></tr>
+</tbody></table>
+<p>На обеих ВМ пользователь <code>ubuntu</code> входит по SSH только по ключу. Пароль пользователя задавать не требуется. Cloud-init отключает парольный вход и прямой вход root. Закрытый ключ храни только на Mac.</p>
+<details><summary>Как добавить SSH-ключ на Mac</summary>
+<p>Если уже есть подходящий публичный ключ, можно использовать его. Для отдельной пары ключей выполни в Терминале команды ниже, только если имя <code>potok_makecloud</code> ещё свободно. Задай парольную фразу при создании ключа.</p>
+<pre>mkdir -p ~/.ssh
+ssh-keygen -t ed25519 -f ~/.ssh/potok_makecloud -C potok
+ssh-add ~/.ssh/potok_makecloud</pre>
+<p>Передай публичный ключ через <code>TF_VAR_ssh_public_key</code>, как показано в разделе 06. Файл без <code>.pub</code> остаётся на Mac. <a href="https://man.openbsd.org/ssh-keygen">Руководство OpenSSH</a>.</p>
+</details>
+
+</section>
+<section>
+<span class="num">04 / ПОДКЛЮЧЕНИЯ</span>
+<h2>Одна сеть на обе машины</h2>
+<p class="tip"><strong>Форму «Создание сети» можно закрыть.</strong> Terraform запрашивает сервисную сеть по ID ВЦОД. Задай два свободных частных адреса в <code>node_ips</code>. По умолчанию используются хосты 10 и 11 подсети.</p>
+<table><thead><tr><th>Параметр</th><th>potok-control</th><th>potok-worker</th></tr></thead><tbody>
+<tr><td>Сеть</td><td colspan="2">Общая сервисная, с DHCP и роутером</td></tr>
+<tr><td>Публичный IP сервера</td><td>Выделяется</td><td>Отключён</td></tr>
+<tr><td>SSH по ключу</td><td>По умолчанию с любого IPv4</td><td>Только через control по частной сети</td></tr>
+<tr><td>Входящие профили по умолчанию</td><td><code>potok-control-k3s-fw</code> и «Разрешить SSH»</td><td><code>potok-worker-k3s-fw</code></td></tr>
+</tbody></table>
+<p>Адреса сети не должны пересекаться с <code>10.42.0.0/16</code> и <code>10.43.0.0/16</code> K3s. Проверь доступ в интернет через сервисный роутер. <a href="https://kb.iteco.cloud/index/panel-upravleniya/pol-zovatelyam/kak-sozdat-vtsod">Что входит в ВЦОД</a>.</p>
+</section>
+<section>
+<span class="num">05 / ДОСТУП</span>
+<h2>Какие порты откроет Terraform</h2>
+<p>По умолчанию Terraform создаёт два входящих профиля с шестью правилами для частных адресов узлов. На control он также подключает штатный профиль «Разрешить SSH». Профиль исходящих подключений получают обе ВМ. <a href="https://kb.iteco.cloud/index/panel-upravleniya/pol-zovatelyam/profili-bezopasnosti">Профили безопасности MakeCloud</a>.</p>
+<p class="hint">Оставь первое поле пустым для доступа со всех IPv4. Чтобы посмотреть режим <code>ssh_from_any_ip = false</code>, впиши внешний адрес администратора. Тогда вместо штатного профиля SSH действует отдельное правило <code>control-ssh</code> для одного адреса. Поля меняют только подсказку на этой странице.</p>
+<div class="money">
+<label>Источник SSH на control<input id="home" type="text" inputmode="decimal" autocomplete="off" placeholder="Все IPv4"></label>
+<label>Частный IPv4 control<input id="control" type="text" inputmode="decimal" autocomplete="off" placeholder="10.80.0.10"></label>
+<label>Частный IPv4 worker<input id="worker" type="text" inputmode="decimal" autocomplete="off" placeholder="10.80.0.11"></label>
+</div>
+<p class="hint" id="warning" role="status"></p>
+<table class="ports"><thead><tr><th>На какую ВМ</th><th>Источник</th><th>Разрешить входящие</th></tr></thead><tbody>
+<tr><td>control</td><td><code data-source="home">Все IPv4</code></td><td>TCP 22 · SSH только по ключу</td></tr>
+<tr><td>control</td><td><code data-source="worker">IP worker/32</code></td><td>TCP 6443 · подключение worker к K3s</td></tr>
+<tr><td>control</td><td><code data-source="worker">IP worker/32</code></td><td>UDP 8472 · сеть подов<br>TCP 10250 · метрики узлов</td></tr>
+<tr><td>worker</td><td><code data-source="control">IP control/32</code></td><td>TCP 22 · SSH через control<br>UDP 8472 · сеть подов<br>TCP 10250 · метрики узлов</td></tr>
+</tbody></table>
+<p class="hint">Все IPv4 соответствуют диапазону <code>0.0.0.0/0</code>. Маска <code>/32</code> означает один конкретный адрес. Правила между узлами рассчитаны на стандартный Flannel VXLAN и metrics-server. <a href="https://docs.k3s.io/installation/requirements#inbound-rules-for-k3s-nodes">Требования K3s к портам</a>.</p>
+<p class="note"><strong>Не открывай всему интернету UDP 8472, TCP 6443 и 10250.</strong> PostgreSQL, Grafana и Prometheus тоже оставь закрытыми снаружи. В «Потоке» нет авторизации. Для показа доски и мониторинга достаточно SSH-туннеля после установки кластера.</p>
+<details><summary>Как позднее подключиться к worker через control</summary>
+<p>Для будущего стенда добавь в начало <code>~/.ssh/config</code> на Mac эти блоки, заменив значения в угловых скобках вместе со скобками. Если логин или имя файла ключа отличаются, замени их в обоих блоках. Убедись, что ключ доступен через ssh-agent, а ключи хостов проверены через консоль провайдера и сохранены в known_hosts.</p>
+<pre>Host potok-control
+    HostName &lt;публичный-IP-control&gt;
+    User ubuntu
+    IdentityFile ~/.ssh/potok_makecloud
+    IdentitiesOnly yes
+    BatchMode yes
+    StrictHostKeyChecking yes
+    ForwardAgent no
+
+Host potok-worker
+    HostName &lt;частный-IP-worker&gt;
+    User ubuntu
+    IdentityFile ~/.ssh/potok_makecloud
+    IdentitiesOnly yes
+    BatchMode yes
+    StrictHostKeyChecking yes
+    ForwardAgent no
+    ProxyJump potok-control</pre>
+<p>Когда будешь готов подключаться, команды с Mac — <code>ssh potok-control</code> и <code>ssh potok-worker</code>. При первом входе сверь отпечаток ключа хоста через консоль провайдера. Ключ пользователя остаётся на Mac. <a href="https://man.openbsd.org/ssh_config#ProxyJump">Как работает ProxyJump</a>.</p>
+</details>
+</section>
+<section>
+<span class="num">06 / ПЛАН И СОЗДАНИЕ</span>
+<h2>Проверь план</h2>
+<p>Для локальной проверки без доступа к кабинету нужны OpenTofu и провайдер Basis. Первая команда при необходимости скачает провайдер. Тест использует вымышленные значения.</p>
+<pre>tofu -chdir=infra/makecloud/create init -backend=false
+tofu -chdir=infra/makecloud/create validate
+tofu -chdir=infra/makecloud/create test</pre>
+<details><summary>Подготовить реальный план через API MakeCloud</summary>
+<p>Эти команды для будущего этапа с доступом к аккаунту. Запускай в zsh из корня проекта после заполнения параметров. Токен вводится без отображения. Настоящий plan читает данные ВЦОД.</p>
+<pre>tofu -chdir=infra/makecloud/create init
+export TF_VAR_ssh_public_key="$(cat ~/.ssh/potok_makecloud.pub)"
+read -rs 'TF_VAR_basis_token?Токен MakeCloud: '
+echo
+export TF_VAR_basis_token
+tofu -chdir=infra/makecloud/create plan</pre>
+<p>После завершения работы в терминале очисти переменные командой <code>unset TF_VAR_basis_token TF_VAR_ssh_public_key</code>.</p>
+</details>
+<div class="heading"><h3>До применения</h3><span id="count" aria-live="polite"></span></div>
+<label class="check"><input type="checkbox">Выбран правильный ВЦОД без ранее заказанной пары серверов.</label>
+<label class="check"><input type="checkbox">В плане две ВМ с конфигурациями 2/2/30 и 2/4/60.</label>
+<label class="check"><input type="checkbox">Проверены условия акции, стоимость IP и возможные доплаты.</label>
+<label class="check"><input type="checkbox">Сервисная сеть имеет выход в интернет, а её диапазон не пересекается с сетями K3s.</label>
+<label class="check"><input type="checkbox">Снаружи открыт только TCP 22 на control. Вход на обе ВМ разрешён только по моему ключу.</label>
+<label class="check"><input type="checkbox">Для нового стенда по умолчанию в плане 13 ресурсов с группой или 12 без неё. Ограничение SSH одним IPv4 добавляет одно правило. Нет неожиданных замен и удалений.</label>
+<h3>Применение и переход к K3s</h3>
+<p class="note"><strong>Платный этап.</strong> Только когда будешь готов заказать ВМ, выполни в том же терминале <code>tofu -chdir=infra/makecloud/create apply -parallelism=1</code>. Сверь повторный план перед подтверждением. Удаление через <code>destroy</code> в этом каталоге уничтожит серверы и их диски.</p>
+<p>Посмотри адреса через <code>tofu -chdir=infra/makecloud/create output</code>. Проверь фактическую тарификацию в кабинете и ключи хостов в консоли. После настройки SSH переходи к этапу 2 из <code>infra/makecloud/README.md</code>. Установка K3s выполняется отдельно. Подключение CI описано в <code>docs/deploy-makecloud.md</code>.</p>
+<p>После создания запиши оба частных адреса, внешний адрес control, логины и название сети. Пароли, закрытые ключи и токены храни отдельно от репозитория и отчёта. После сдачи проверь оставшиеся платные ресурсы. По <a href="https://kb.iteco.cloud/index/panel-upravleniya/pol-zovatelyam/kak-izmenit-nastrojki-servera-v-virtual-nom-tsod-kvm">инструкции провайдера</a> за сохранённый публичный адрес может продолжаться начисление даже после удаления ВМ.</p>
+</section>
+<footer>Локальная памятка проекта «Поток». Страница не создаёт облачные ресурсы. Поля и отметки обрабатываются в браузере без отправки данных. Тарифы и наличие проверяй в своём кабинете.</footer>
+</main>
+<script>
+const byId = id => document.getElementById(id)
+const rubles = new Intl.NumberFormat('ru-RU', {style:'currency',currency:'RUB',maximumFractionDigits:2})
+function calculate() {
+  const values = ['p1','p2','extras'].map(id=>byId(id).valueAsNumber)
+  const total = byId('sum')
+  if(values.some(value=>!Number.isFinite(value)||value<0)){
+    total.textContent='Укажи все цены от нуля'
+    return
+  }
+  const amount=values.reduce((a,b)=>a+b,0)
+  total.textContent=byId('period').value==='month'
+    ? rubles.format(amount)+' за месяц'
+    : rubles.format(amount)+' за сутки · '+rubles.format(amount*30)+' за 30 суток'
+}
+for (const name of ['p1','p2','extras','period']) byId(name).addEventListener('input',calculate)
+calculate()
+const sourceNames={home:'Все IPv4',control:'IP control',worker:'IP worker'}
+function networks() {
+  const ips={}
+  const warnings=new Set()
+  for (const id of Object.keys(sourceNames)){
+    const raw=byId(id).value.trim()
+    if(!raw)continue
+    const value=raw.replace(/\/32$/,'')
+    const parts=value.split('.')
+    if(parts.length!==4 || !parts.every(part=>/^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part)<=255)){
+      warnings.add('Проверь формат IPv4. Нужны четыре числа от 0 до 255.')
+      continue
+    }
+    const [a,b]=parts.map(Number)
+    const privateIP=a===10 || (a===172&&b>=16&&b<=31) || (a===192&&b===168)
+    if(a===0||a===127||a>=224||(a===169&&b===254)||(a===100&&b>=64&&b<=127)){
+      warnings.add('Служебный адрес не подходит для этой схемы.')
+      continue
+    }
+    if(id==='home'&&privateIP){
+      warnings.add('Для SSH нужен внешний IPv4 твоего подключения.')
+      continue
+    }
+    if(id!=='home'&&!privateIP){
+      warnings.add('Для связи узлов укажи их частные адреса внутри ВЦОД.')
+      continue
+    }
+    if(a===10&&(b===42||b===43)){
+      warnings.add('Пересечение со стандартной сетью K3s. Проверь диапазоны до установки.')
+      continue
+    }
+    ips[id]=value
+  }
+  if(ips.control&&ips.control===ips.worker){
+    delete ips.control
+    delete ips.worker
+    warnings.add('Внутренние адреса двух серверов должны различаться.')
+  }
+  for(const field of document.querySelectorAll('[data-source]')){
+    const name=field.dataset.source
+    if(name==='home'&&!ips.home){
+      field.textContent=byId('home').value.trim()?'Проверь IPv4':sourceNames.home
+    }else{
+      field.textContent=(ips[name]||sourceNames[name])+'/32'
+    }
+  }
+  byId('warning').textContent=Array.from(warnings).join(' ')
+}
+for(const name of Object.keys(sourceNames))byId(name).addEventListener('input',networks)
+networks()
+const checks=Array.from(document.querySelectorAll('.check input'))
+function progress(){
+  byId('count').textContent='Отмечено '+checks.filter(item=>item.checked).length+' из '+checks.length
+}
+for(const c of checks)c.addEventListener('change',progress)
+progress()
+byId('print').addEventListener('click',()=>window.print())
+</script>
+</body>
+</html>

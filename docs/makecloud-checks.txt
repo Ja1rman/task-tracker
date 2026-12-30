@@ -1,0 +1,105 @@
+MakeCloud · Kubernetes (внутренние адреса и идентификатор тома скрыты)
+$ kubectl get nodes -o wide
+NAME            STATUS   ROLES           AGE     VERSION        INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION              CONTAINER-RUNTIME
+potok-control   Ready    control-plane   6m21s   v1.37.4+k3s1   [IP]      <none>        Ubuntu 24.04.5 LTS   6.8.0-155-generic (amd64)   containerd://2.3.8-k3s1
+potok-worker    Ready    worker          5m56s   v1.37.4+k3s1   [IP]      <none>        Ubuntu 24.04.5 LTS   6.8.0-155-generic (amd64)   containerd://2.3.8-k3s1
+$ kubectl -n potok get pods,svc,pvc
+NAME                            READY   STATUS    RESTARTS   AGE
+pod/backend-6585b45bc-fvp25     1/1     Running   0          100s
+pod/backend-6585b45bc-z9tgz     1/1     Running   0          105s
+pod/frontend-859bbc8bd7-9bnst   1/1     Running   0          100s
+pod/frontend-859bbc8bd7-w8xsf   1/1     Running   0          105s
+pod/postgres-0                  1/1     Running   0          4m37s
+
+NAME               TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/backend    ClusterIP   [IP]   <none>        3000/TCP   4m37s
+service/frontend   ClusterIP   [IP]   <none>        8080/TCP   4m37s
+service/postgres   ClusterIP   None            <none>        5432/TCP   4m37s
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-postgres-0   Bound    [PVC-ID]   2Gi        RWO            local-path     <unset>                 4m37s
+$ kubectl -n monitoring get pods
+NAME                                  READY   STATUS    RESTARTS   AGE
+grafana-5f947bd74b-mnmb8              1/1     Running   0          4m8s
+kube-state-metrics-548c7b4699-zclq2   1/1     Running   0          4m8s
+node-exporter-99tsd                   1/1     Running   0          4m7s
+node-exporter-ddvdg                   1/1     Running   0          4m7s
+prometheus-8599b487bb-j42br           1/1     Running   0          4m7s
+$ kubectl top nodes
+NAME            CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)
+potok-control   92m          4%       911Mi           46%
+potok-worker    108m         5%       765Mi           19%
+$ kubectl -n monitoring exec deploy/prometheus -- promtool check config /etc/prometheus/prometheus.yml
+Checking /etc/prometheus/prometheus.yml
+  SUCCESS: 1 rule files found
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+
+Checking /etc/prometheus/rules.yml
+  SUCCESS: 12 rules found
+
+Rolling update
+deployment "backend" successfully rolled out
+deployment "frontend" successfully rolled out
+Установлена версия 1.0.0, профиль makecloud.
+NGINX и API доступны. Версия 1.0.0
+Задача 13 создана, переведена в работу и удалена. Проверка пройдена.
+Создана уникальная задача для проверки обновления.
+deployment "backend" successfully rolled out
+deployment "frontend" successfully rolled out
+Установлена версия 2.0.0, профиль makecloud.
+NGINX и API доступны. Версия 2.0.0
+Задача 15 создана, переведена в работу и удалена. Проверка пройдена.
+Задача 14 сохранилась после обновления. Идентификатор PVC не изменился.
+{
+  "version": "2.0.0",
+  "count": 12
+}
+OK Prometheus, kube-state-metrics, 2 узла Ready, 2 реплики API, potok_tasks и potok_http_requests_total
+potok-control cpu 51.6%, ram 50%, disk 9.3%
+potok-worker cpu 53%, ram 23%, disk 8.7%
+SSH and UFW
+potok-control
+Id=ssh.service
+ActiveState=active
+SubState=running
+
+Id=ssh.socket
+ActiveState=active
+SubState=running
+Status: inactive
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+authenticationmethods publickey
+potok-worker
+Id=ssh.service
+ActiveState=active
+SubState=running
+
+Id=ssh.socket
+ActiveState=active
+SubState=running
+Status: inactive
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+authenticationmethods publickey
+
+Grafana API check (число временных рядов по запросу)
+Grafana: Поток · Кластер и приложение ; 10 panels, datasource OK
+Prometheus targets UP: 6
+Готовые узлы 1
+Поды «Потока» в Running 1
+Запросы к API 1
+Активные оповещения 1
+Загрузка CPU 2
+Использование RAM 2
+Использование диска 2
+Доступность реплик 2
+Доступность реплик 1
+Ответы API по HTTP-кодам 3
+Задачи по статусам 4
+Firing alerts: 0
+App version: 2.0.0
