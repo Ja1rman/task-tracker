@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  template:
+    spec:
+      volumes:
+        - name: share-script
+          configMap: {name: potok-share-script}
+      containers:
+        - name: grafana
+          env:
+            - name: SHARE_ID
+              valueFrom:
+                secretKeyRef: {name: potok-share, key: id}
+          volumeMounts:
+            - {name: share-script, mountPath: /opt/potok, readOnly: true}
+          lifecycle:
+            postStart:
+              exec:
+                command: ["/bin/sh", "/opt/potok/share.sh"]

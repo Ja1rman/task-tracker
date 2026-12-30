@@ -124,3 +124,19 @@ jobs:
             -o HostKeyAlias=potok-control -o ConnectTimeout=25 -o ServerAliveInterval=20 \
             -o ConnectionAttempts=3 "potok-ci@$DEPLOY_HOST" "$TAG" < images.tar.gz
           echo "Deployed and verified $TAG on MakeCloud" >> "$GITHUB_STEP_SUMMARY"
+
+  public:
+    name: Check public demo
+    needs: [build, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check HTTPS, isolation and all ten Grafana panels
+        env:
+          EXPECT_VERSION: ${{ needs.build.outputs.tag }}
+        run: |
+          npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
+          CHROME_PATH="$(command -v google-chrome)" node scripts/check-public.cjs

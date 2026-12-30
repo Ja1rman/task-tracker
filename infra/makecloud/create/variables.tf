@@ -39,6 +39,13 @@ variable "ssh_profile" {
   default     = "Разрешить SSH"
 }
 
+variable "public_web" {
+  type        = bool
+  description = "Создать профиль potok-public-web и открыть только TCP 80 и 443 на control. Включай после настройки HTTPS и защиты доступа."
+  default     = false
+  nullable    = false
+}
+
 variable "admin_ipv4" {
   type        = string
   description = "Адрес для ограниченного режима ssh_from_any_ip = false."

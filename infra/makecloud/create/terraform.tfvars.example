@@ -6,6 +6,10 @@ ssh_profile     = "Разрешить SSH"
 # Если ssh_from_any_ip = false, задай один адрес, например:
 # admin_ipv4 = "203.0.113.12"
 
+# Включай после настройки HTTPS и защиты доступа. Отдельный профиль
+# potok-public-web разрешает входящие TCP 80 и 443 только на control.
+public_web = false
+
 # Если в ВЦОД названия отличаются, замени их на точные из кабинета.
 ubuntu_template     = "Ubuntu 24.04"
 ssd_profile         = "SSD"

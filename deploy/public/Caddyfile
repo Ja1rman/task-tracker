@@ -1,0 +1,69 @@
+{
+  admin off
+  auto_https disable_redirects
+  servers {
+    protocols h1 h2
+  }
+}
+
+http://{$DEMO_HOST} {
+  redir https://{$DEMO_HOST}{uri} 308
+}
+
+https://{$DEMO_HOST} {
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy no-referrer
+    -Server
+  }
+  encode gzip
+  basic_auth {
+    demo $2y$06$vNyQXZnwOfuC4U9/9MZW2.faUmzlGvlljBn3WhuwSpN9BQd5C9Nmu
+  }
+
+  # Внешний логин предназначен только для этой точки входа.
+  request_header -Authorization
+  request_header -Cookie
+  request_header -X-WEBAUTH-USER
+  request_body {
+    max_size 128KB
+  }
+
+  @board {
+    method GET HEAD
+    path /api/board
+  }
+  handle @board {
+    rewrite * /api/demo
+    reverse_proxy frontend.potok.svc.cluster.local:8080
+  }
+
+  @app {
+    method GET HEAD
+    path_regexp app ^/($|index\.html$|style\.css$|app\.js$|icons\.js$|assets/[a-zA-Z0-9._-]+$|api/version$)
+  }
+  handle @app {
+    reverse_proxy frontend.potok.svc.cluster.local:8080
+  }
+
+  handle /monitoring {
+    redir * /public-dashboards/{$SHARE_ID} 302
+  }
+  @view {
+    method GET HEAD
+    path /public-dashboards/{$SHARE_ID} /bootdata/{$SHARE_ID} /api/public/dashboards/{$SHARE_ID} /api/public/dashboards/{$SHARE_ID}/ /public/build/* /public/img/* /public/fonts/* /public/locales/*
+  }
+  handle @view {
+    reverse_proxy grafana.monitoring.svc.cluster.local:3000
+  }
+  @panel {
+    method POST
+    path_regexp panel ^/api/public/dashboards/{$SHARE_ID}/panels/([1-9]|10)/query/?$
+  }
+  handle @panel {
+    reverse_proxy grafana.monitoring.svc.cluster.local:3000
+  }
+  handle {
+    respond "Not found" 404
+  }
+}

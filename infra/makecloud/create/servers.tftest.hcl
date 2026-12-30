@@ -28,6 +28,10 @@ mock_provider "basis" {
     values = { id = "ssh-only", rules_count = 1 }
   }
   override_resource {
+    target = basis_firewall_template.public_web[0]
+    values = { id = "web-only" }
+  }
+  override_resource {
     target = basis_port.node["control"]
     values = { id = "control-port" }
   }
@@ -90,6 +94,9 @@ run "pair_from_panel" {
     condition = (
       length(basis_firewall_template_rule.ingress) == 6 &&
       !contains(keys(basis_firewall_template_rule.ingress), "control-ssh") &&
+      length(basis_firewall_template.public_web) == 0 &&
+      length(basis_firewall_template_rule.public_web) == 0 &&
+      alltrue([for p in basis_port.node : !contains(p.firewall_templates, "web-only")]) &&
       one(data.basis_firewall_template.ssh).name == "Разрешить SSH" &&
       contains(basis_port.node["control"].firewall_templates, "ssh-only") &&
       !contains(basis_port.node["worker"].firewall_templates, "ssh-only") &&
@@ -102,6 +109,47 @@ run "pair_from_panel" {
       ])
     )
     error_message = "Проверь правила SSH, Kubernetes и Flannel."
+  }
+}
+
+run "public_web_on_control_only" {
+  command = plan
+  variables { public_web = true }
+  assert {
+    condition = (
+      one(basis_firewall_template.public_web).name == "potok-public-web" &&
+      toset(keys(basis_firewall_template_rule.public_web)) == toset(["80", "443"]) &&
+      alltrue([for port, rule in basis_firewall_template_rule.public_web :
+        rule.firewall_id == "web-only" && rule.direction == "ingress" &&
+        rule.protocol == "tcp" && rule.port_range == port &&
+        rule.destination_ip == "0.0.0.0/0"
+      ]) &&
+      contains(basis_port.node["control"].firewall_templates, "web-only") &&
+      contains(basis_port.node["control"].firewall_templates, "ssh-only") &&
+      !contains(basis_port.node["worker"].firewall_templates, "web-only") &&
+      !basis_vm.node["worker"].floating &&
+      length(basis_firewall_template_rule.ingress) == 6 &&
+      alltrue([for p in basis_port.node : contains(p.firewall_templates, "outgoing-id")])
+    )
+    error_message = "Профиль potok-public-web должен открывать только входящие TCP 80 и 443 на control."
+  }
+}
+
+run "public_web_keeps_limited_ssh" {
+  command = plan
+  variables {
+    public_web      = true
+    ssh_from_any_ip = false
+    admin_ipv4      = "203.0.113.12"
+  }
+  assert {
+    condition = (
+      contains(basis_port.node["control"].firewall_templates, "web-only") &&
+      alltrue([for p in basis_port.node : !contains(p.firewall_templates, "ssh-only")]) &&
+      !contains(basis_port.node["worker"].firewall_templates, "web-only") &&
+      basis_firewall_template_rule.ingress["control-ssh"].destination_ip == "203.0.113.12/32"
+    )
+    error_message = "Публикация веб-сервиса не должна расширять доступ по SSH."
   }
 }
 

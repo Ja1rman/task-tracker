@@ -38,6 +38,23 @@ data "basis_firewall_template" "ssh" {
   }
 }
 
+# В штатном профиле MakeCloud также открыт 8080. Задаём точный список портов.
+resource "basis_firewall_template" "public_web" {
+  count  = var.public_web ? 1 : 0
+  name   = "potok-public-web"
+  vdc_id = var.vdc_id
+}
+
+resource "basis_firewall_template_rule" "public_web" {
+  for_each       = var.public_web ? toset(["80", "443"]) : toset([])
+  name           = "potok-public-web-${each.key}"
+  firewall_id    = basis_firewall_template.public_web[0].id
+  direction      = "ingress"
+  protocol       = "tcp"
+  port_range     = each.key
+  destination_ip = "0.0.0.0/0"
+}
+
 resource "basis_firewall_template" "node" {
   for_each = local.nodes
   name     = "potok-${each.key}-k3s-fw"
@@ -50,12 +67,12 @@ resource "basis_port" "node" {
   network_id = data.basis_vdc.current.default_network_id
   # В MakeCloud изменение шаблона на незанятом порту может заблокировать шаблон.
   # Все правила создаются до привязки профилей к портам.
-  depends_on = [basis_firewall_template_rule.ingress]
+  depends_on = [basis_firewall_template_rule.ingress, basis_firewall_template_rule.public_web]
   ip_address = local.node_ips[each.key]
   firewall_templates = concat([
     data.basis_firewall_template.outgoing.id,
     basis_firewall_template.node[each.key].id,
-  ], each.key == "control" ? data.basis_firewall_template.ssh[*].id : [])
+  ], each.key == "control" ? local.control_profiles : [])
 
   lifecycle {
     precondition {
@@ -77,6 +94,10 @@ resource "basis_port" "node" {
 }
 
 locals {
+  control_profiles = concat(
+    data.basis_firewall_template.ssh[*].id,
+    basis_firewall_template.public_web[*].id,
+  )
   subnet = data.basis_vdc.current.default_network_subnets[0]
   node_ips = var.node_ips != null ? var.node_ips : {
     control = cidrhost(local.subnet.cidr, 10)

@@ -9,7 +9,7 @@ for dir in infra infra/vms infra/makecloud; do
   "$tf" -chdir="$dir" init -backend=false -input=false -no-color >/dev/null
   "$tf" -chdir="$dir" validate -no-color
 done
-shellcheck -x scripts/*.sh deploy/monitoring/install.sh infra/vms/*.sh infra/makecloud/*.sh deploy/ci/*.sh
+shellcheck -x scripts/*.sh deploy/monitoring/install.sh infra/vms/*.sh infra/makecloud/*.sh deploy/ci/*.sh deploy/public/*.sh
 POSTGRES_PASSWORD=validation docker compose config --quiet
 yq -e '.jobs.deploy.needs == "build" and .jobs.build.needs == "verify" and .jobs.deploy.environment == "production"' .github/workflows/ci-cd.yml >/dev/null
 python3 -IB scripts/test-import-images.py
