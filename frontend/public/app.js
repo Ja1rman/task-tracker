@@ -23,6 +23,11 @@ const progress = tasks => {
 }
 
 async function request(path, method = 'GET', body) {
+  if (board?.demo === true && method !== 'GET') return demoRequest(path, method, body)
+  return httpRequest(path, method, body)
+}
+
+async function httpRequest(path, method, body) {
   const response = await fetch('/api/' + path, {
     method, cache: 'no-store', signal: AbortSignal.timeout(10000),
     headers: body && { 'Content-Type': 'application/json' },
@@ -31,6 +36,114 @@ async function request(path, method = 'GET', body) {
   if (response.status === 204) return
   const result = await response.json().catch(() => null)
   if (!response.ok || !result) throw new Error(result?.error || 'Не удалось получить ответ от приложения')
+  if (path === 'board' && method === 'GET' && (result.demo === true || response.headers.get('X-Potok-Demo') === '1')) {
+    return openDemo(result)
+  }
+  return result
+}
+
+// Режим и версия приходят с сервера. В браузере хранится только содержимое копии.
+const demoKey = 'potok.demo.v1'
+let demoSeed, demoStorage, demoSaved
+
+function demoTitle(value, limit) {
+  const text = typeof value === 'string' ? value.trim() : ''
+  if (!text || [...text].length > limit || /[\r\n\0]/.test(text)) {
+    throw new Error('Введите название от 1 до ' + limit + ' символов в одну строку')
+  }
+  return text
+}
+
+function demoTask({ id, title, description, status, label, priority, assignee, due }) {
+  const allowed = (options, value) => typeof value === 'string' && Object.hasOwn(options, value)
+  if (!Number.isSafeInteger(id) || id < 1 || !allowed(statuses, status) || !allowed(labels, label) ||
+      !allowed(priorities, priority) || !allowed(assignees, assignee)) {
+    throw new Error('Проверьте поля задачи')
+  }
+  if (typeof description !== 'string' || description.includes('\0') || [...description].length > 4000) {
+    throw new Error('Описание задачи должно содержать до 4000 символов')
+  }
+  if (due !== '' && (typeof due !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(due) || due.startsWith('0000') ||
+      !Number.isFinite(Date.parse(due)) || new Date(due).toISOString().slice(0, 10) !== due)) {
+    throw new Error('Укажите корректную дату')
+  }
+  return { id, title: demoTitle(title, 160), description: description.trim(), status, label, priority, assignee, due }
+}
+
+function demoSnapshot(data) {
+  if (!Array.isArray(data?.tasks)) throw new Error('Неверный формат доски')
+  const tasks = data.tasks.map(demoTask)
+  const ids = new Set(tasks.map(task => task.id))
+  const firstFree = tasks.reduce((next, task) => Math.max(next, task.id + 1), 1)
+  const nextId = data.nextId ?? firstFree
+  if (ids.size !== tasks.length || !Number.isSafeInteger(nextId) || nextId < firstFree) {
+    throw new Error('Некорректная нумерация задач')
+  }
+  return { title: demoTitle(data.title, 80), tasks, nextId }
+}
+
+function openDemo(remote) {
+  demoSeed = { ...demoSnapshot(remote), demo: true, version: remote.version }
+  try {
+    demoStorage = window.localStorage
+    demoSaved = demoStorage.getItem(demoKey)
+  } catch {
+    demoStorage = null
+    notify('Хранилище браузера недоступно. Изменения сохранятся только до перезагрузки')
+  }
+  if (demoStorage && demoSaved !== null) {
+    try {
+      return { ...demoSeed, ...demoSnapshot(JSON.parse(demoSaved)) }
+    } catch {
+      notify('Не удалось прочитать локальную копию. Открыта исходная доска')
+    }
+  }
+  return structuredClone(demoSeed)
+}
+
+function saveDemo(snapshot) {
+  if (!demoStorage) return
+  const saved = snapshot ? JSON.stringify(snapshot) : null
+  const write = () => {
+    // Устаревшая вкладка не должна затирать более свежие изменения или повторно выдавать ID.
+    if (demoStorage.getItem(demoKey) !== demoSaved) {
+      throw new Error('Копия изменилась в другой вкладке. Обновите страницу')
+    }
+    try {
+      if (saved === null) demoStorage.removeItem(demoKey)
+      else demoStorage.setItem(demoKey, saved)
+    } catch {
+      throw new Error('Браузер не смог сохранить копию. Проверьте доступное место')
+    }
+    demoSaved = saved
+  }
+  return navigator.locks ? navigator.locks.request(demoKey, write) : write()
+}
+
+async function demoRequest(path, method, body) {
+  const next = { title: board.title, tasks: [...board.tasks], nextId: board.nextId }
+  let result
+  if (path === 'board' && method === 'PATCH') {
+    next.title = demoTitle(body.title, 80)
+    result = { title: next.title }
+  } else if (path === 'tasks' && method === 'POST') {
+    if (!Number.isSafeInteger(next.nextId + 1)) throw new Error('Не удалось присвоить номер задачи')
+    result = demoTask({ ...body, id: next.nextId++ })
+    next.tasks.unshift(result)
+  } else {
+    const index = next.tasks.findIndex(task => 'tasks/' + task.id === path)
+    if (index < 0) throw new Error('Задача не найдена')
+    if (method === 'PUT') {
+      result = demoTask({ ...body, id: next.tasks[index].id })
+      next.tasks[index] = result
+    } else if (method === 'DELETE') {
+      next.tasks.splice(index, 1)
+    } else {
+      throw new Error('Действие недоступно в деморежиме')
+    }
+  }
+  await saveDemo(next)
+  board.nextId = next.nextId
   return result
 }
 
@@ -271,6 +384,18 @@ function handleAction(button) {
   const { action, key, status, person } = button.dataset
   if (menu.matches(':popover-open')) menu.hidePopover()
   switch (action) {
+    case 'reset-demo':
+      if (board?.demo !== true) break
+      showForm('Сбросить локальную копию?', '<p>Ваши изменения в этом браузере удалятся. На доске снова появятся исходные задачи.</p>', 'Сбросить', async () => {
+        await saveDemo(null)
+        board = structuredClone(demoSeed)
+        clearFilters()
+        location.hash = 'board'
+        notify('Демо-доска восстановлена')
+      })
+      $('form .primary').classList.add('delete')
+      $('form [data-action="close"].btn').focus()
+      break
     case 'help':
       showForm('Работа с доской', `<p>Откройте задачу, чтобы изменить её описание, статус, срок или исполнителя. Перетащите карточку в другую колонку или выберите новый статус в меню «…».</p>
         <p>В разделе «Команда» выберите участника, чтобы увидеть его задачи. Поиск учитывает название, описание, категорию и имя исполнителя.</p>
@@ -394,6 +519,7 @@ async function loadBoard() {
   startup.textContent = 'Загружаем проект…'
   try {
     board = await request('board')
+    $('#demo').hidden = board.demo !== true
     render()
     startup.hidden = true
     $('#project').hidden = false

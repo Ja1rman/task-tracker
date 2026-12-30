@@ -58,6 +58,23 @@ func TestLocalAPI(t *testing.T) {
 	testCRUD(t, func() store { return local(t, path) })
 }
 
+func TestDemoIsIsolated(t *testing.T) {
+	h := newHandler(local(t, filepath.Join(t.TempDir(), "board.json")), "release", "")
+	before := request(t, h, "GET", "/api/demo", "", 200)
+	request(t, h, "POST", "/api/tasks", example, 201)
+	request(t, h, "PATCH", "/api/board", `{"title":"Закрытая доска"}`, 200)
+	type demo struct {
+		Board
+		Version string
+		Demo    bool
+	}
+	b := parse[demo](t, before)
+	if !b.Demo || b.Version != "release" || len(b.Tasks) == 0 || request(t, h, "GET", "/api/demo", "", 200) != before {
+		t.Fatal("demo must only contain the release's sample tasks")
+	}
+	request(t, h, "POST", "/api/demo", example, 404)
+}
+
 func testCRUD(t *testing.T, open func() store) {
 	h := newHandler(open(), "v1", "")
 	request(t, h, "GET", "/healthz", "", 200)

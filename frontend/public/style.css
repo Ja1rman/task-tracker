@@ -61,6 +61,14 @@ nav .active::after { content: ''; position: absolute; inset: auto 0 -1px; backgr
 .search:focus-within { border-color: #a898f0; box-shadow: 0 0 0 3px #eeeaff }
 kbd { border: 1px solid var(--line); color: var(--muted); background: white; padding: 0 6px; border-radius: 5px; font: 600 12px/20px Manrope }
 .help svg { width: 22px; height: 22px }
+#demo { background: #f5f3ff; border-bottom: 1px solid #e8e4fa; color: #504872; font-size: 13px }
+#demo .wrap { display: flex; align-items: center; justify-content: space-between; gap: 2px 16px; padding-block: 5px }
+#demo strong { color: #4634ab; font-weight: 780 }
+#demo button { color: #5138cb; font-weight: 710; min-height: 34px; flex: none }
+#demo button:hover { text-decoration: underline; text-underline-offset: 3px }
+@media (max-width: 610px) {
+  #demo .wrap { flex-direction: column; padding: 9px 0 4px; text-align: center; font-size: 12px }
+}
 .banner {
   min-height: clamp(154px, 12.35vw, 195px); padding: 28px clamp(26px, 2.75vw, 46px);
   border-radius: 19px; background: #edeafe url(/assets/lake.svg) center/100% 100% no-repeat;

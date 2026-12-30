@@ -26,6 +26,19 @@ func newHandler(s store, version, staticDir string) http.Handler {
 		reply(w, 200, map[string]string{"version": version})
 	})
 	apiMux.HandleFunc("GET /api/board", a.board)
+	// Публичное демо получает только исходные примеры, даже если в БД есть рабочие задачи.
+	apiMux.HandleFunc("GET /api/demo", func(w http.ResponseWriter, _ *http.Request) {
+		b, err := seed()
+		if err != nil {
+			storageFailure(w, err)
+			return
+		}
+		reply(w, 200, struct {
+			Board
+			Version string `json:"version"`
+			Demo    bool   `json:"demo"`
+		}{b.Board, version, true})
+	})
 	apiMux.HandleFunc("PATCH /api/board", a.rename)
 	apiMux.HandleFunc("POST /api/tasks", a.saveTask)
 	apiMux.HandleFunc("PUT /api/tasks/{id}", a.saveTask)
