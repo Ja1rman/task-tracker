@@ -29,7 +29,7 @@ timeout 480 ssh -T -F /dev/null -i relay -o IdentitiesOnly=yes -o BatchMode=yes 
   -o StrictHostKeyChecking=yes -o ForwardAgent=no -o ConnectTimeout=15 \
   "potok-ci@$(cat worker.ip)" "$tag"
 
-# shellcheck disable=SC2329 # Обработчик EXIT.
+# shellcheck disable=SC2329,SC2317 # Обработчик EXIT.
 rollback() {
   local result=$? app previous current
   trap - EXIT INT TERM
