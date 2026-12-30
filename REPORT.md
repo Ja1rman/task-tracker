@@ -94,6 +94,14 @@ OpenTofu развернул [двухузловой kind](infra/main.tf) на б
 
 В [GitHub Actions](.github/workflows/ci-cd.yml) предусмотрены проверки изменений, сборка двух образов и обновление работающего стенда в MakeCloud после push в основную ветку.
 
+### Выпуск из GitHub Actions
+
+После push в `main` [GitHub Actions](https://github.com/Ja1rman/task-tracker/actions/runs/52748654896) проверил проект, собрал два образа, передал их в MakeCloud и подтвердил новую версию API. На обеих репликах backend и frontend проверен тег `6342deba58b38ed2327ef0e2c7805f0459d3924d-52748654896-1`. Следующий [выпуск деморежима](https://github.com/Ja1rman/task-tracker/actions/runs/52750260213) также прошёл автоматически.
+
+Внешняя [доска](https://46.17.250.57/) показывает примеры из seed.json. Гостевые изменения хранятся в браузере. Вход и проверка доступа описаны в [README](README.md). [Дашборд Grafana](https://46.17.250.57/monitoring) показывает метрики рабочих ВМ и приложения. Вход по гостевым данным не предоставляет прав на изменение дашборда.
+
+![Мониторинг K3s в MakeCloud](docs/screenshots/cloud-grafana.png)
+
 ## 4. Мониторинг
 
 Собраны манифесты [стека мониторинга](deploy/monitoring/README.md). В [дашборде Grafana](deploy/monitoring/potok.json) десять панелей, в [файле правил](deploy/monitoring/rules.yml) девять оповещений. В Prometheus задан интервал сбора 30 секунд.

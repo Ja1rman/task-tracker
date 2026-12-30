@@ -4,8 +4,8 @@ umask 077
 # shellcheck source=scripts/cluster-common.sh
 source "$(dirname "$0")/../../scripts/cluster-common.sh"
 [[ ${POTOK_PROFILE:-} == makecloud ]] || die 'нужен POTOK_PROFILE=makecloud'
-host=${1:?Укажите публичное DNS-имя}
-[[ $host =~ ^[a-z0-9][-a-z0-9.]+[a-z0-9]$ ]] || die 'проверь доменное имя'
+host=${1:?Укажите публичный IPv4 control}
+jq -en --arg ip "$host" '$ip | test("^[0-9]+([.][0-9]+){3}$") and (split(".") | all(.[]; length <= 3 and tonumber <= 255))' >/dev/null || die 'проверь IPv4'
 select_cluster
 kube -n monitoring get secret grafana-admin -o name
 makecloud_ssh -n potok-control 'sudo -n install -d -o 10002 -g 10002 -m 0700 /var/lib/potok-edge'

@@ -1,5 +1,6 @@
 {
   admin off
+  default_sni {$DEMO_HOST}
   auto_https disable_redirects
   servers {
     protocols h1 h2
@@ -11,6 +12,13 @@ http://{$DEMO_HOST} {
 }
 
 https://{$DEMO_HOST} {
+  tls {
+    issuer acme {
+      dir https://acme-v02.api.letsencrypt.org/directory
+      profile shortlived
+      disable_tlsalpn_challenge
+    }
+  }
   header {
     X-Content-Type-Options nosniff
     Referrer-Policy no-referrer
@@ -51,7 +59,7 @@ https://{$DEMO_HOST} {
   }
   @view {
     method GET HEAD
-    path /public-dashboards/{$SHARE_ID} /bootdata/{$SHARE_ID} /api/public/dashboards/{$SHARE_ID} /api/public/dashboards/{$SHARE_ID}/ /public/build/* /public/img/* /public/fonts/* /public/locales/*
+    path /public-dashboards/{$SHARE_ID} /bootdata/{$SHARE_ID} /api/public/dashboards/{$SHARE_ID} /api/public/dashboards/{$SHARE_ID}/ /api/public/dashboards/{$SHARE_ID}/annotations /public/build/* /public/img/* /public/fonts/* /public/locales/*
   }
   handle @view {
     reverse_proxy grafana.monitoring.svc.cluster.local:3000

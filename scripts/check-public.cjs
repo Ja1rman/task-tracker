@@ -1,7 +1,7 @@
 // Проверяет только общедоступное демо. Учетные данные совпадают с README.
 const { chromium, request } = require('playwright-core')
 const assert = require('node:assert/strict')
-const origin = new URL(process.argv[2] || 'https://potok.46-17-250-57.sslip.io').origin
+const origin = new URL(process.argv[2] || 'https://46.17.250.57').origin
 assert(origin.startsWith('https://'))
 const httpCredentials = { username: 'demo', password: 'potok-demo', origin }
 const cleanPath = u => new URL(u).pathname.replace(/[a-f0-9]{32}/gi, '[share]')
@@ -35,7 +35,7 @@ async function test() {
       if (match && r.ok()) panels.add(match[1])
       if (r.status() >= 400 && r.status() !== 401) errors.push([cleanPath(r.url()),r.status()])
     })
-    await page.goto(origin + '/', { waitUntil: 'domcontentloaded', timeout: 35000 })
+    await page.goto(origin + '/', { waitUntil: 'domcontentloaded', timeout: 60000 })
     await page.locator('#demo').waitFor({timeout:12000})
     assert.equal(await page.locator('.card').count(),12)
     await page.getByRole('button',{name:'Новая задача',exact:true}).click()
@@ -54,7 +54,7 @@ async function test() {
       if(r.status()>=400 && r.status()!==401) errors.push([cleanPath(r.url()),r.status()])
     })
     try {
-      await graf.goto(origin+'/monitoring',{waitUntil:'domcontentloaded',timeout:45000})
+      await graf.goto(origin+'/monitoring',{waitUntil:'domcontentloaded',timeout:60000})
       await graf.getByText('Готовые узлы',{exact:true}).first().waitFor({timeout:35000})
       await graf.getByText('potok-worker',{exact:true}).first().waitFor({timeout:20000})
       await graf.waitForFunction(()=>document.body.innerText.includes('potok-control'),null,{timeout:15000})
